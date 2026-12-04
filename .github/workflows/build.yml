@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             9.0.x
@@ -44,22 +44,21 @@ jobs:
         
       - name: Validate Packages
         shell: pwsh
-        run: | 
+        run: |
           dotnet tool restore
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
           $packages = Get-ChildItem -Path ./artifacts/package/release -Filter *.nupkg -Recurse
           foreach ($package in $packages) {
-              $result = dotnet validate package local $package.FullName
+              dotnet validate package local $package.FullName
               if ($LASTEXITCODE -ne 0) {
-                  Write-Error "Package validation failed for $($package.FullName)"
-                  Foreach($line in $result) {
-                      Write-Error $line
-                  }
-                  return $LASTEXITCODE
+                  throw "Package validation failed for $($package.FullName) (exit code $LASTEXITCODE)"
               }
           }
 
       - name: Publish Workflow Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: packages
           path: ./artifacts/package/release
@@ -71,13 +70,13 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
 
       - name: Publish Example AOT
         run: dotnet publish .\tests\HwoodiwissTestApplication\HwoodiwissTestApplication.csproj -r win-x64 -c Release --framework net10.0 /tl
 
       - name: Publish AOT Compiled Example
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: HwoodiwissTestApplication-AOT
           path: ./artifacts/bin/HwoodiwissTestApplication/release_net10.0_win-x64/native
@@ -98,7 +97,7 @@ jobs:
           name: packages
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
 
       - name: Publish Preview to Github Feed
         run: dotnet nuget push *.nupkg --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate --no-symbols --source https://nuget.pkg.github.com/hwoodiwiss/index.json
